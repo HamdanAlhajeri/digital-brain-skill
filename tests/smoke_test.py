@@ -13,7 +13,20 @@ def run(vault, home, *extra):
     return json.loads(out.stdout)
 
 
+def check_skill_file():
+    root = SCRIPTS.parent
+    text = (root / "SKILL.md").read_text(encoding="utf-8")
+    head = text.split("---")[1]
+    for key in ("name:", "description:", "license: MIT"):
+        assert key in head, f"SKILL.md frontmatter missing {key}"
+    for ref in set(re.findall(r"`((?:scripts|references|assets)/[\w./-]+)`", text)):
+        assert (root / ref.rstrip("/")).exists(), f"SKILL.md mentions missing file {ref}"
+    for section in ("## Guardrails", "## Walk test", "## Import mode"):
+        assert section in text, f"SKILL.md missing {section}"
+
+
 def main():
+    check_skill_file()
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         vault, home = tmp / "My Brain", tmp / "home"
@@ -30,7 +43,8 @@ def main():
                                           capture_output=True, text=True)
         good = check()
         assert good.returncode == 0, good.stdout
-        assert not json.loads(good.stdout)["errors"]
+        report = json.loads(good.stdout)
+        assert not report["errors"] and not report["warnings"], report
 
         # the checker must catch problems
         bad_note = "\n".join(["---", "type: note", "---", "See [[does-not-exist]]",
