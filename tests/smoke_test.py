@@ -2,7 +2,9 @@
 import glob, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+REPO = Path(__file__).resolve().parent.parent
+SKILL = REPO / "skills" / "digital-brain"
+SCRIPTS = SKILL / "scripts"
 SCRIPT = SCRIPTS / "setup_vault.py"
 
 
@@ -13,8 +15,17 @@ def run(vault, home, *extra):
     return json.loads(out.stdout)
 
 
+def check_plugin_files():
+    plugin = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    market = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    assert plugin["name"] == "digital-brain" and plugin["license"] == "MIT"
+    entry = market["plugins"][0]
+    assert entry["name"] == plugin["name"] and entry["version"] == plugin["version"]
+    assert (REPO / entry["source"] / "skills" / entry["name"] / "SKILL.md").exists()
+
+
 def check_skill_file():
-    root = SCRIPTS.parent
+    root = SKILL
     text = (root / "SKILL.md").read_text(encoding="utf-8")
     head = text.split("---")[1]
     for key in ("name:", "description:", "license: MIT"):
@@ -26,6 +37,7 @@ def check_skill_file():
 
 
 def main():
+    check_plugin_files()
     check_skill_file()
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)

@@ -1,0 +1,19 @@
+{
+  "name": "digital-brain-skill",
+  "description": "Digital brain: an Obsidian second-brain setup and capture skill for Claude.",
+  "owner": {
+    "name": "Hamdan Alhajeri",
+    "url": "https://github.com/HamdanAlhajeri"
+  },
+  "plugins": [
+    {
+      "name": "digital-brain",
+      "description": "Set up and maintain a personal Obsidian digital brain that Claude uses as long-term memory. One-step setup, tagged capture, safe project import, vault checker.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "source": "./",
+      "homepage": "https://github.com/HamdanAlhajeri/digital-brain-skill",
+      "tags": ["obsidian", "second-brain", "memory", "notes"]
+    }
+  ]
+}

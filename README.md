@@ -3,13 +3,21 @@
 A Claude skill that sets up a personal "digital brain" for you: an Obsidian vault (PARA method) that Claude reads as long-term memory and keeps up to date. Install the skill, say "set up a digital brain", answer one short set of questions, and open the folder in Obsidian.
 
 ## Install
-Clone into your Claude skills folder:
+**As a plugin (recommended).** In Claude Code:
 
-```bash
-git clone <repo-url> ~/.claude/skills/digital-brain
+```
+/plugin marketplace add HamdanAlhajeri/digital-brain-skill
+/plugin install digital-brain@digital-brain-skill
 ```
 
-On Windows PowerShell: `git clone <repo-url> $HOME\.claude\skills\digital-brain`. Requires Python 3 (standard library only) and [Obsidian](https://obsidian.md).
+**Manually.** Copy the skill folder into your Claude skills folder:
+
+```bash
+git clone https://github.com/HamdanAlhajeri/digital-brain-skill
+cp -r digital-brain-skill/skills/digital-brain ~/.claude/skills/digital-brain
+```
+
+On Windows PowerShell: `Copy-Item -Recurse digital-brain-skill\skills\digital-brain $HOME\.claude\skills\digital-brain`. Requires Python 3.10+ (standard library only) and [Obsidian](https://obsidian.md). Use one install method, not both.
 
 ## Use
 - **Create:** "Set up a digital brain for me." Claude asks where to put it, your name and role, up to three goals and your projects, then builds the vault.
@@ -19,8 +27,8 @@ On Windows PowerShell: `git clone <repo-url> $HOME\.claude\skills\digital-brain`
 
 ## Check and import
 ```bash
-python scripts/check_vault.py            # lint your vault (broken links, missing tags, suspected secrets, orphans)
-python scripts/scan_project.py --source ~/code/my-project   # read-only import plan for a project folder
+python skills/digital-brain/scripts/check_vault.py            # lint your vault (broken links, missing tags, suspected secrets, orphans)
+python skills/digital-brain/scripts/scan_project.py --source ~/code/my-project   # read-only import plan for a project folder
 ```
 Say "add my project X to the brain" and Claude runs the scan, skips anything sensitive (keys, `.env`, credentials), and writes short tagged notes with a `source:` path.
 
@@ -29,7 +37,7 @@ PARA folders with indexes, `CLAUDE.md` assistant rules, `_Memory` pre-filled fro
 
 ## Run the script directly
 ```bash
-python scripts/setup_vault.py --path ~/Brain --name Sam --role "Data engineer" \
+python skills/digital-brain/scripts/setup_vault.py --path ~/Brain --name Sam --role "Data engineer" \
   --goal "Ship v2" --project "Pipeline v2=Rebuild ingestion" --git
 ```
 `--dry-run` previews. Existing files are never overwritten; re-running is safe. The vault path is saved to `~/.claude/digital-brain.json` so the skill finds it from any folder.
