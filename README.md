@@ -34,3 +34,6 @@ Everything is local files. The skill never sends vault contents anywhere, and it
 ```bash
 python tests/smoke_test.py
 ```
+
+## License
+MIT, see [LICENSE](LICENSE).
