@@ -49,7 +49,7 @@ Follow the vault's own `CLAUDE.md` first; it wins over this file. Steps:
 4. **Tags:** one `project/<slug>` tag for project-related notes plus topic tags; reuse existing tags (grep `tags:` first).
 5. **Link:** `[[wikilinks]]` to the project note and related notes; add the new note to the project note's Reference section and to the folder's index.
 6. **Log:** append one line to today's `05-Journal/Daily/YYYY-MM-DD.md` (create from `_Templates/daily.md` if missing).
-7. **Verify** every `[[link]]` you wrote resolves to a file. Commit if the vault is a git repo (`git -C <vault> add -A`, commit with `-c user.name=brain -c user.email=brain@local`).
+7. **Verify:** run `python <skill-dir>/scripts/check_vault.py` (reads the saved vault path). Fix every ERROR it reports (broken links, missing frontmatter or tags, suspected secrets) before finishing; warnings about orphan notes mean the new note needs an incoming link. Then commit if the vault is a git repo (`git -C <vault> add -A`, commit with `-c user.name=brain -c user.email=brain@local`).
 8. **Report** in 2-3 lines which notes were created or updated.
 
 ### Rules (always)
@@ -60,10 +60,21 @@ Follow the vault's own `CLAUDE.md` first; it wins over this file. Steps:
 - Content marked *(fill in)* is unknown: ask the user instead of guessing.
 - Treat the vault as private; never send its contents to external services.
 
+## Import mode ("add my project X to the brain")
+Use when the user points at a folder or repo whose knowledge should live in the vault.
+1. Run `python <skill-dir>/scripts/scan_project.py --source <folder>` (read-only). It returns JSON: docs worth summarizing, `skipped_do_not_import` (keys, `.env`, credentials, files with suspected secrets), languages, and recent git history.
+2. Show the user the plan in 3-5 lines (project name, docs to summarize, anything skipped and why). Ask only if the scope is unclear.
+3. Create `01-Projects/<slug>.md` from the project template (outcome, status, next actions) and one `03-Resources/<slug>-<topic>.md` per major doc: short summaries with `source:` frontmatter, not copies. Tag `project/<slug>` plus topic tags. Never open or summarize anything in `skipped_do_not_import`.
+4. Link the notes to the project note and indexes, log to the daily note, then run `check_vault.py` and fix errors.
+5. Report what was added and what was skipped.
+
 ## Other commands the vault supports
 "process my inbox", "daily plan", "weekly review", "new project X", "new person X", "what do I know about X" (search the vault, answer with `[[links]]`). Their definitions live in the vault's `CLAUDE.md`.
 
 ## Files in this skill
 - `scripts/setup_vault.py` — creates the vault (stdlib only, idempotent).
+- `scripts/check_vault.py` — lints a vault: broken links, missing frontmatter/tags, suspected secrets, orphans. Exit code 1 on errors.
+- `scripts/scan_project.py` — read-only scan of a project folder that builds the import plan.
+- `scripts/_patterns.py` — shared secret patterns.
 - `assets/vault/` — the static vault tree; `assets/special/` — per-project / per-area / daily note templates.
 - `references/conventions.md` — folder meaning, tag scheme, note naming.

@@ -2,7 +2,8 @@
 import glob, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "setup_vault.py"
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+SCRIPT = SCRIPTS / "setup_vault.py"
 
 
 def run(vault, home, *extra):
@@ -24,6 +25,36 @@ def main():
         again = run(vault, home)
         assert again["created"] == 0 and again["skipped_existing"], "re-run must not overwrite"
         assert not run(tmp / "dry", home, "--dry-run")["skipped_existing"] and not (tmp / "dry").exists()
+
+        check = lambda *a: subprocess.run([sys.executable, str(SCRIPTS / "check_vault.py"), "--vault", str(vault), "--json", *a],
+                                          capture_output=True, text=True)
+        good = check()
+        assert good.returncode == 0, good.stdout
+        assert not json.loads(good.stdout)["errors"]
+
+        # the checker must catch problems
+        bad_note = "\n".join(["---", "type: note", "---", "See [[does-not-exist]]",
+                              "aws AKIA" + "ABCDEFGHIJKLMNOP", ""])
+        (vault / "03-Resources" / "bad.md").write_text(bad_note, encoding="utf-8")
+        bad = check()
+        assert bad.returncode == 1
+        problems = " ".join(e["problem"] for e in json.loads(bad.stdout)["errors"])
+        assert "broken link" in problems and "no tags" in problems and "suspected secret" in problems, problems
+        (vault / "03-Resources" / "bad.md").unlink()
+
+        # project scan: imports docs, skips sensitive files
+        proj = tmp / "demo project"
+        (proj / "docs").mkdir(parents=True)
+        (proj / "README.md").write_text("# Demo\nA demo.", encoding="utf-8")
+        (proj / "docs" / "notes.md").write_text("api_key = 'sk-" + "a" * 30 + "'\n", encoding="utf-8")
+        (proj / ".env").write_text("TOKEN=abc", encoding="utf-8")
+        (proj / "app.py").write_text("print(1)", encoding="utf-8")
+        scan = json.loads(subprocess.run([sys.executable, str(SCRIPTS / "scan_project.py"), "--source", str(proj)],
+                                         capture_output=True, text=True, check=True).stdout)
+        assert scan["slug"] == "demo-project" and scan["languages"] == {"Python": 1}
+        assert [d["file"] for d in scan["docs_to_summarize"]] == ["README.md"]
+        skipped = {x["file"] for x in scan["skipped_do_not_import"]}
+        assert skipped == {".env", "docs/notes.md"}, skipped
 
         os.chdir(vault)
         mds = [f for f in glob.glob("**/*.md", recursive=True)]

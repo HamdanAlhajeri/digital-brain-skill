@@ -17,6 +17,13 @@ On Windows PowerShell: `git clone <repo-url> $HOME\.claude\skills\digital-brain`
 - **Capture:** "Add this to my brain", "remember this", "save this". Claude classifies it, writes a tagged note, links it, updates the index and logs it in today's daily note.
 - Also supported by the vault's `CLAUDE.md`: "process my inbox", "daily plan", "weekly review", "new project X", "what do I know about X".
 
+## Check and import
+```bash
+python scripts/check_vault.py            # lint your vault (broken links, missing tags, suspected secrets, orphans)
+python scripts/scan_project.py --source ~/code/my-project   # read-only import plan for a project folder
+```
+Say "add my project X to the brain" and Claude runs the scan, skips anything sensitive (keys, `.env`, credentials), and writes short tagged notes with a `source:` path.
+
 ## What you get
 PARA folders with indexes, `CLAUDE.md` assistant rules, `_Memory` pre-filled from your answers, project and area notes, templates, today's daily note, an Obsidian config with the graph set up, and optional git history (`--git`).
 
