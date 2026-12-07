@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an improvement to the skill or the vault it creates
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation, not the solution. For example "I keep meeting notes in another folder and want them linked to people".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Fits the project rules
+      options:
+        - label: Works with local files only and the Python standard library

@@ -1,0 +1,42 @@
+name: Bug report
+description: Something the skill or its scripts did wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not paste vault contents, keys or personal details. A short description of the notes is enough.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you asked Claude (or the command you ran), what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Script output
+      description: Output of `check_vault.py`, `setup_vault.py` or `scan_project.py`, if relevant. Remove anything private.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Skill version
+      description: From `.claude-plugin/plugin.json` or the release you installed.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options: [Plugin (/plugin install), Manual copy to ~/.claude/skills, Uploaded zip in a Claude app]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Operating system and Python version
+      placeholder: Windows 11, Python 3.12
+    validations:
+      required: true

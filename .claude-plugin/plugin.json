@@ -1,7 +1,7 @@
 {
   "name": "digital-brain",
   "description": "Set up and maintain a personal digital brain: an Obsidian vault (PARA method) that Claude reads as long-term memory, with one-step setup, tagged and linked capture, read-only project import, and a vault checker that catches broken links and leaked secrets.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "author": {
     "name": "Hamdan Alhajeri",
     "url": "https://github.com/HamdanAlhajeri"
