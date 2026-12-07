@@ -35,7 +35,7 @@ python <skill-dir>/scripts/setup_vault.py --path ~/Brain --name Sam --role "Data
 **Claude reports:**
 > Added the decision to [[pipeline-v2]] and today's log. Checker: 0 errors.
 
-If the fact had been durable and about Sam himself ("I prefer tabs"), it would go in `_Memory/preferences.md` instead, with one line added to `_Memory/index.md` only if it is a new file.
+If the fact had been durable and about Sam ("I prefer tabs"), it would go in `_Memory/preferences.md` instead, with one line added to `_Memory/index.md` only if it is a new file.
 
 ## 3. Capture a reference note
 

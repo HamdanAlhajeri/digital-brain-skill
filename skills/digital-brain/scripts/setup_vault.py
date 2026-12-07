@@ -2,6 +2,9 @@
 """Create a ready-to-use Obsidian "digital brain" vault from the bundled templates.
 
 Standard library only. Never overwrites existing files. Safe to re-run.
+Refuses a non-empty folder that is not already a vault or an Obsidian vault (pass --allow-nonempty).
+Saves the vault path to ~/.claude/digital-brain.json (or $DIGITAL_BRAIN_CONFIG), but does not
+replace a saved path that points to another existing vault unless --make-default is given.
 
 Example:
   python setup_vault.py --path ~/Brain --name Sam --role "Data engineer" \
@@ -9,6 +12,9 @@ Example:
 """
 import argparse, datetime, json, re, subprocess, sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _config import config_path, is_vault, save, saved_vault  # noqa: E402
 
 HERE = Path(__file__).resolve().parent.parent
 ASSETS = HERE / "assets"
@@ -29,16 +35,27 @@ def fill(text, values):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--path", required=True, help="vault folder (created if missing)")
-    ap.add_argument("--name", default="My")
+    ap.add_argument("--name", default="")
     ap.add_argument("--role", default="*(fill in)*")
     ap.add_argument("--goal", action="append", default=[])
     ap.add_argument("--project", action="append", default=[], help='"Name" or "Name=one-line summary"')
     ap.add_argument("--area", action="append", default=[])
     ap.add_argument("--git", action="store_true", help="git init and first commit")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--make-default", action="store_true",
+                    help="save this vault as the default even if another vault is saved")
+    ap.add_argument("--allow-nonempty", action="store_true",
+                    help="build inside a non-empty folder that is not a vault yet")
     a = ap.parse_args()
 
     vault = Path(a.path).expanduser().resolve()
+    if vault.exists() and not vault.is_dir():
+        sys.exit(f"Not a folder: {vault}")
+    if (vault.is_dir() and any(vault.iterdir()) and not is_vault(vault)
+            and not (vault / ".obsidian").is_dir() and not a.allow_nonempty):
+        sys.exit(f"{vault} already has files and is not a vault. Pick an empty or new folder, "
+                 "or pass --allow-nonempty to add the vault folders alongside them.")
+    user_name = a.name.strip()
     today = datetime.date.today()
     date = today.isoformat()
     longdate = today.strftime("%A, %B ") + str(today.day)
@@ -55,7 +72,7 @@ def main():
         goal_lines.append(f"{i}. *(add a goal)*")
 
     values = {
-        "NAME": a.name, "ROLE": a.role, "DATE": date, "LONGDATE": longdate,
+        "NAME": user_name or "*(fill in)*", "OWNER": f"{user_name}'s" if user_name else "My", "ROLE": a.role, "DATE": date, "LONGDATE": longdate,
         "GOALS": "\n".join(goal_lines),
         "FOCUS": "\n".join(f"- {n}" for n, _, _ in projects) or "- *(fill in: what are you working on now?)*",
         "PROJECT_LINKS": "\n".join(f"- [[{s}]]" for _, s, _ in projects) or "- *(projects appear here as you add them)*",
@@ -98,22 +115,30 @@ def main():
     for keep in ("05-Journal/Weekly/.gitkeep", "06-Archive/.gitkeep"):
         write(keep, "")
 
+    previous = saved_vault()
+    keep_previous = (previous is not None and previous.is_dir()
+                     and previous.resolve() != vault and not a.make_default)
+    saved = False
     if not a.dry_run:
-        cfg = Path.home() / ".claude" / "digital-brain.json"
-        cfg.parent.mkdir(parents=True, exist_ok=True)
-        cfg.write_text(json.dumps({"vault": str(vault)}, indent=2), encoding="utf-8")
+        if not keep_previous:
+            save(vault)
+            saved = True
         if a.git and not (vault / ".git").exists():
+            # autocrlf off: the vault keeps LF endings and Windows git prints no warning per file
+            git = ["git", "-C", str(vault), "-c", "core.autocrlf=false"]
             try:
-                git = ["git", "-C", str(vault)]
-                subprocess.run(git + ["init", "-q"], check=True)
-                subprocess.run(git + ["add", "-A"], check=True)
-                subprocess.run(git + ["-c", "user.name=brain", "-c", "user.email=brain@local",
-                                      "commit", "-qm", "Initial digital brain setup"], check=True)
+                for step in (["init", "-q"], ["add", "-A"],
+                             ["-c", "user.name=brain", "-c", "user.email=brain@local",
+                              "commit", "-qm", "Initial digital brain setup"]):
+                    subprocess.run(git + step, check=True, capture_output=True, text=True)
             except (OSError, subprocess.CalledProcessError) as e:
-                print("git step skipped:", e, file=sys.stderr)
+                print("git step skipped:", getattr(e, "stderr", "") or e, file=sys.stderr)
 
-    print(json.dumps({"vault": str(vault), "created": len(created), "skipped_existing": skipped,
-                      "dry_run": a.dry_run}, indent=2))
+    result = {"vault": str(vault), "created": len(created), "skipped_existing": skipped,
+              "dry_run": a.dry_run, "saved_as_default": saved, "config": str(config_path())}
+    if keep_previous:
+        result["default_unchanged"] = str(previous)
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

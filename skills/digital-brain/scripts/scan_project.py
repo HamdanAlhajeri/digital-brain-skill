@@ -7,14 +7,15 @@ Claude then reads the proposed docs and writes short, tagged, linked notes (see 
 
   python scan_project.py --source ~/code/my-project
 """
-import argparse, collections, json, re, subprocess, sys
+import argparse, collections, json, os, re, subprocess, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _patterns import SENSITIVE_NAMES, find_secrets  # noqa: E402
 
 SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "build", "dist", "target",
-             ".idea", ".vscode", "site-packages", "log", "logs", ".runtime"}
+             ".idea", ".vscode", "site-packages", "log", "logs", ".runtime", ".tox", ".mypy_cache",
+             ".pytest_cache", ".next", ".cache", "coverage", "vendor"}
 DOC_EXT = {".md", ".rst", ".txt", ".adoc"}
 CODE_EXT = {".py": "Python", ".js": "JavaScript", ".ts": "TypeScript", ".java": "Java", ".c": "C",
             ".cpp": "C++", ".cs": "C#", ".go": "Go", ".rs": "Rust", ".sh": "Shell", ".ps1": "PowerShell",
@@ -35,12 +36,20 @@ def git(src, *args):
         return ""
 
 
+def walk(src):
+    """Files under src in a stable order, never descending into SKIP_DIRS or symlinked folders."""
+    for root, dirs, names in os.walk(src):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not os.path.islink(os.path.join(root, d)))
+        for n in sorted(names):
+            f = Path(root) / n
+            if f.is_file():
+                yield f
+
+
 def scan(src):
     docs, skipped, langs = [], [], collections.Counter()
-    for f in sorted(src.rglob("*")):
+    for f in walk(src):
         rel = f.relative_to(src)
-        if f.is_dir() or set(rel.parts[:-1]) & SKIP_DIRS:
-            continue
         if SENSITIVE_NAMES.search(f.name):
             skipped.append({"file": rel.as_posix(), "reason": "sensitive file name"})
             continue
@@ -48,7 +57,10 @@ def scan(src):
         if ext in CODE_EXT:
             langs[CODE_EXT[ext]] += 1
         if ext in DOC_EXT:
-            size = f.stat().st_size
+            try:
+                size = f.stat().st_size
+            except OSError:
+                continue
             if size > MAX_DOC_BYTES:
                 skipped.append({"file": rel.as_posix(), "reason": f"too large ({size} bytes)"})
                 continue

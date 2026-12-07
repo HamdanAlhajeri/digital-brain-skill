@@ -3,17 +3,20 @@
 
 Errors (exit code 1): broken [[wikilinks]], notes missing frontmatter or tags, suspected secrets.
 Warnings: orphan notes (nothing links to them).
+Links to attachments (![[diagram.png]], [[paper.pdf]]) count as valid when the file exists.
 
-  python check_vault.py                 # vault from ~/.claude/digital-brain.json or the current folder
+  python check_vault.py                 # saved vault (~/.claude/digital-brain.json) or the current folder
   python check_vault.py --vault ~/Brain --json
 """
-import argparse, json, re, sys
+import argparse, json, os, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _config import locate  # noqa: E402
 from _patterns import find_secrets  # noqa: E402
 
-SKIP_DIRS = {".git", ".obsidian", ".trash", "06-Archive"}
+SKIP_DIRS = {".git", ".obsidian", ".trash", "node_modules"}
+ARCHIVE = "06-Archive"  # archived notes are valid link targets but are not checked themselves
 NO_TAG_CHECK = {"README.md", "CLAUDE.md"}
 NOT_ORPHAN_CHECKED = {"Home", "README", "CLAUDE"}
 
@@ -21,15 +24,10 @@ NOT_ORPHAN_CHECKED = {"Home", "README", "CLAUDE"}
 def find_vault(arg):
     if arg:
         return Path(arg).expanduser().resolve()
-    cfg = Path.home() / ".claude" / "digital-brain.json"
-    if cfg.exists():
-        v = Path(json.loads(cfg.read_text(encoding="utf-8"))["vault"]).expanduser()
-        if v.is_dir():
-            return v
-    for d in [Path.cwd(), *Path.cwd().parents]:
-        if (d / "CLAUDE.md").exists() and (d / "_Memory").is_dir():
-            return d
-    sys.exit("No vault found: pass --vault PATH")
+    vault, _ = locate()
+    if vault is None:
+        sys.exit("No vault found: pass --vault PATH")
+    return vault
 
 
 def strip_code(text):
@@ -45,12 +43,20 @@ def frontmatter(text):
 
 
 def check(vault):
-    notes = {}
-    for f in vault.rglob("*.md"):
-        rel = f.relative_to(vault)
-        if set(rel.parts[:-1]) & SKIP_DIRS:
-            continue
-        notes[rel.as_posix()] = f.read_text(encoding="utf-8", errors="replace")
+    if not vault.is_dir():
+        sys.exit(f"Not a folder: {vault}")
+    notes, files, archived = {}, set(), set()
+    for root, dirs, names in os.walk(vault):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        for n in names:
+            f = Path(root) / n
+            rel = f.relative_to(vault).as_posix()
+            if f.suffix.lower() != ".md":
+                files.update((rel, n))
+            elif rel.startswith(ARCHIVE + "/"):
+                archived.update((rel[:-3], f.stem))
+            else:
+                notes[rel] = f.read_text(encoding="utf-8-sig", errors="replace")
     stems = {Path(r).stem for r in notes}
     paths = {r[:-3] for r in notes}
     errors, warnings, inbound = [], [], {s: 0 for s in stems}
@@ -59,9 +65,13 @@ def check(vault):
         is_template = rel.startswith("_Templates/")
         body = strip_code(text)
         if not is_template and rel != "CLAUDE.md":
-            for target in re.findall(r"\[\[([^\]|#]+)", body):
+            for target in re.findall(r"\[\[([^\]|#^]+)", body):
                 target = target.strip()
+                if target.lower().endswith(".md"):
+                    target = target[:-3]
                 name = Path(target).name
+                if target in files or name in files or target in archived or name in archived:
+                    continue
                 if target in paths or name in stems:
                     if name in inbound:
                         inbound[name] += 1

@@ -9,9 +9,11 @@ license: MIT
 Two modes. Decide which from the request and from whether a vault already exists.
 
 ## Find the vault
-1. Read `~/.claude/digital-brain.json` (`{"vault": "<path>"}`). If the file exists and the folder exists, that is the vault -> **Capture mode**.
-2. Otherwise look in the working directory and its parents for a folder containing `CLAUDE.md` and `_Memory/`. If found, use it (and offer to save the path to `~/.claude/digital-brain.json`).
-3. No vault found -> **Setup mode**.
+Run `python <skill-dir>/scripts/find_vault.py` (use `python3`, or `py -3` on Windows, if `python` is missing). It prints JSON:
+- `"vault": "<path>"` -> **Capture mode** on that folder. `found_by` is `cwd` when the current folder is inside a vault (that vault always wins) or `config` for the saved path in `~/.claude/digital-brain.json` (or `$DIGITAL_BRAIN_CONFIG`).
+- `"vault": null` -> **Setup mode**. If it has a `note` (saved path no longer exists), mention it.
+
+Without Python: read `~/.claude/digital-brain.json` (`{"vault": "<path>"}`) yourself, or look for a folder with `CLAUDE.md` and `_Memory/` in the working directory and its parents.
 
 ## Setup mode (zero custom work for the user)
 Ask only what is needed, in one `AskUserQuestion` call (offer a sensible default for each so they can just accept):
@@ -21,13 +23,17 @@ Ask only what is needed, in one `AskUserQuestion` call (offer a sensible default
 - Up to three goals (free text; may be skipped).
 - Their active projects, if any (names, optional one-liners; may be skipped).
 
-Then run, from this skill's folder, with `python` (or `python3` / `py -3`):
+Then run (with `python`, `python3` or `py -3`):
 
 ```
 python <skill-dir>/scripts/setup_vault.py --path <vault> --name <name> --role "<role>" \
   --goal "<goal>" --project "<Project Name>=<one-line summary>" --git
 ```
-Repeat `--goal` / `--project` as needed. `--area` overrides the default areas (health, learning, career, finances, home-and-admin). `--dry-run` previews. The script never overwrites existing files and saves the vault path to `~/.claude/digital-brain.json`.
+Repeat `--goal` / `--project` as needed. `--area` overrides the default areas (health, learning, career, finances, home-and-admin). `--dry-run` previews. The script never overwrites existing files and saves the vault path to `~/.claude/digital-brain.json`. Leave out `--git` if `git` is not installed.
+
+Read the JSON it prints:
+- It exits with an error when the folder already has files and is not a vault. Tell the user, and only rerun with `--allow-nonempty` if they confirm that folder (an existing Obsidian vault is accepted without it; nothing is ever overwritten).
+- `default_unchanged` means another vault is already saved as the default and was kept. Tell the user; rerun with `--make-default` only if they want the new vault to be the default.
 
 If Python is unavailable, create the same structure by hand from `assets/vault/` (copy the files, replace `@@PLACEHOLDERS@@`, see `references/conventions.md`).
 
@@ -50,7 +56,7 @@ Follow the vault's own `CLAUDE.md` first; it wins over this file. Steps:
 4. **Tags:** one `project/<slug>` tag for project-related notes plus topic tags; reuse existing tags (grep `tags:` first).
 5. **Link:** `[[wikilinks]]` to the project note and related notes; add the new note to the project note's Reference section and to the folder's index.
 6. **Log:** append one line to today's `05-Journal/Daily/YYYY-MM-DD.md` (create from `_Templates/daily.md` if missing).
-7. **Verify:** run `python <skill-dir>/scripts/check_vault.py` (reads the saved vault path). Fix every ERROR it reports (broken links, missing frontmatter or tags, suspected secrets) before finishing; warnings about orphan notes mean the new note needs an incoming link. Then commit if the vault is a git repo (`git -C <vault> add -A`, commit with `-c user.name=brain -c user.email=brain@local`).
+7. **Verify:** run `python <skill-dir>/scripts/check_vault.py --vault <vault>`. Fix every ERROR it reports (broken links, missing frontmatter or tags, suspected secrets) before finishing; warnings about orphan notes mean the new note needs an incoming link. Then commit if the vault is a git repo (`git -C <vault> -c core.autocrlf=false add -A`, then commit with `-c user.name=brain -c user.email=brain@local`).
 8. **Report** in 2-3 lines which notes were created or updated.
 
 ### Rules (always)
@@ -73,7 +79,7 @@ Use when the user points at a folder or repo whose knowledge should live in the 
 - **Don't over-file.** One note per idea, but search first (`grep -ril <topic> <vault>`): extend an existing note instead of creating a near-duplicate. A one-off task or a passing remark is not a project; put it in the daily note or `00-Inbox/`.
 - **Don't copy, summarize.** Notes are short (aim for under ~60 lines), link to the `source:` for detail, and never paste whole docs, logs or code files.
 - **Don't invent structure.** Reuse existing tags, folders and filenames. New tags only when no existing one fits; no new top-level folders.
-- **Don't re-run setup on an existing vault.** If a vault exists, switch to Capture mode. Only run `setup_vault.py` on a different path if the user explicitly asks for a second vault, and say it will replace the saved path.
+- **Don't re-run setup on an existing vault.** If a vault exists, switch to Capture mode. Only run `setup_vault.py` on a different path if the user explicitly asks for a new or second vault; the saved default stays the old vault unless they ask for `--make-default`.
 - **Don't restructure the user's existing notes or vault** (renames, moves, bulk edits) without showing a plan and getting a yes. Never rewrite git history.
 - **Ask before big imports.** If the scan proposes more than about 10 notes, show the plan and let the user trim it.
 - **Don't claim it's saved until it's checked.** Say "added" only after `check_vault.py` reports no errors.
@@ -84,7 +90,7 @@ Use when the user points at a folder or repo whose knowledge should live in the 
 After **setup**:
 - [ ] The vault folder has `CLAUDE.md`, `Home.md`, `_Memory/`, the numbered folders and `.obsidian/`.
 - [ ] `_Memory/about-me.md` shows the user's real name, role and goals, with no `@@` left anywhere.
-- [ ] `check_vault.py` reports 0 errors, and `~/.claude/digital-brain.json` points to the vault.
+- [ ] `check_vault.py --vault <vault>` reports 0 errors, and `find_vault.py` run from any folder points to the vault (or you told the user the default was kept).
 - [ ] You told the user how to open it in Obsidian and where the graph is.
 
 After **capture** or **import**:
@@ -101,10 +107,11 @@ If any box fails, fix it before reporting. Fix the note, not the explanation.
 "process my inbox", "daily plan", "weekly review", "new project X", "new person X", "what do I know about X" (search the vault, answer with `[[links]]`). Their definitions live in the vault's `CLAUDE.md`.
 
 ## Files in this skill
-- `scripts/setup_vault.py` — creates the vault (stdlib only, idempotent).
+- `scripts/find_vault.py` — prints where the vault is (current folder first, then the saved path).
+- `scripts/setup_vault.py` — creates the vault (stdlib only, idempotent, never overwrites).
 - `scripts/check_vault.py` — lints a vault: broken links, missing frontmatter/tags, suspected secrets, orphans. Exit code 1 on errors.
 - `scripts/scan_project.py` — read-only scan of a project folder that builds the import plan.
-- `scripts/_patterns.py` — shared secret patterns.
+- `scripts/_patterns.py` — shared secret patterns; `scripts/_config.py` — the saved-path file (`$DIGITAL_BRAIN_CONFIG` overrides it).
 - `assets/vault/` — the static vault tree; `assets/special/` — per-project / per-area / daily note templates.
 - `references/conventions.md` — folder meaning, tag scheme, note naming.
 - `references/examples.md` — worked examples of setup, capture and import with the notes they produce.
